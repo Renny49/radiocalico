@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Radio Calico - Online Radio Player</title>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+        }
+
+        .radio-player {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.37);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            text-align: center;
+            max-width: 400px;
+            width: 90%;
+        }
+
+        h1 {
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            font-weight: 300;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .player-controls {
+            margin: 30px 0;
+        }
+
+        .play-button {
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            width: 80px;
+            height: 80px;
+            font-size: 24px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        .play-button:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.05);
+        }
+
+        .play-button:active {
+            transform: scale(0.95);
+        }
+
+        .volume-control {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .volume-slider {
+            -webkit-appearance: none;
+            width: 150px;
+            height: 6px;
+            border-radius: 3px;
+            background: rgba(255, 255, 255, 0.3);
+            outline: none;
+        }
+
+        .volume-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: white;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+        }
+
+        .volume-slider::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: white;
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+        }
+
+        .status {
+            margin-top: 20px;
+            font-size: 14px;
+            opacity: 0.8;
+        }
+
+        .error {
+            color: #ff6b6b;
+            background: rgba(255, 107, 107, 0.1);
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 10px;
+        }
+
+        .loading {
+            color: #4ecdc4;
+        }
+
+        .playing {
+            color: #95e1d3;
+        }
+    </style>
+</head>
+<body>
+    <div class="radio-player">
+        <h1>Radio Calico</h1>
+        
+        <audio id="audioPlayer" preload="none"></audio>
+        
+        <div class="player-controls">
+            <button id="playButton" class="play-button">▶</button>
+            
+            <div class="volume-control">
+                <span>🔊</span>
+                <input type="range" id="volumeSlider" class="volume-slider" min="0" max="100" value="50">
+                <span id="volumeValue">50%</span>
+            </div>
+        </div>
+        
+        <div id="status" class="status">Ready to play</div>
+    </div>
+
+    <script>
+        const audioPlayer = document.getElementById('audioPlayer');
+        const playButton = document.getElementById('playButton');
+        const volumeSlider = document.getElementById('volumeSlider');
+        const volumeValue = document.getElementById('volumeValue');
+        const status = document.getElementById('status');
+        
+        const streamUrl = 'https://d3d4yli4hf5bmh.cloudfront.net/hls/live.m3u8';
+        let isPlaying = false;
+        let hls;
+
+        // Initialize HLS.js
+        function initializePlayer() {
+            if (Hls.isSupported()) {
+                hls = new Hls({
+                    enableWorker: true,
+                    lowLatencyMode: true,
+                    backBufferLength: 90
+                });
+                
+                hls.loadSource(streamUrl);
+                hls.attachMedia(audioPlayer);
+                
+                hls.on(Hls.Events.MANIFEST_PARSED, function() {
+                    status.textContent = 'Stream loaded successfully';
+                    status.className = 'status';
+                });
+                
+                hls.on(Hls.Events.ERROR, function(event, data) {
+                    console.error('HLS error:', data);
+                    status.textContent = 'Error loading stream: ' + data.details;
+                    status.className = 'status error';
+                });
+                
+            } else if (audioPlayer.canPlayType('application/vnd.apple.mpegurl')) {
+                // Safari native HLS support
+                audioPlayer.src = streamUrl;
+                status.textContent = 'Using native HLS support';
+            } else {
+                status.textContent = 'HLS is not supported in this browser';
+                status.className = 'status error';
+            }
+        }
+
+        // Play/Pause functionality
+        playButton.addEventListener('click', function() {
+            if (!isPlaying) {
+                status.textContent = 'Connecting...';
+                status.className = 'status loading';
+                
+                audioPlayer.play().then(() => {
+                    isPlaying = true;
+                    playButton.textContent = '⏸';
+                    status.textContent = 'Playing live stream';
+                    status.className = 'status playing';
+                }).catch((error) => {
+                    console.error('Play error:', error);
+                    status.textContent = 'Failed to start playback';
+                    status.className = 'status error';
+                });
+            } else {
+                audioPlayer.pause();
+                isPlaying = false;
+                playButton.textContent = '▶';
+                status.textContent = 'Paused';
+                status.className = 'status';
+            }
+        });
+
+        // Volume control
+        volumeSlider.addEventListener('input', function() {
+            const volume = this.value / 100;
+            audioPlayer.volume = volume;
+            volumeValue.textContent = this.value + '%';
+        });
+
+        // Audio event listeners
+        audioPlayer.addEventListener('loadstart', function() {
+            status.textContent = 'Loading stream...';
+            status.className = 'status loading';
+        });
+
+        audioPlayer.addEventListener('canplay', function() {
+            status.textContent = 'Ready to play';
+            status.className = 'status';
+        });
+
+        audioPlayer.addEventListener('playing', function() {
+            status.textContent = 'Playing live stream';
+            status.className = 'status playing';
+        });
+
+        audioPlayer.addEventListener('pause', function() {
+            status.textContent = 'Paused';
+            status.className = 'status';
+        });
+
+        audioPlayer.addEventListener('error', function(e) {
+            console.error('Audio error:', e);
+            status.textContent = 'Playback error occurred';
+            status.className = 'status error';
+            isPlaying = false;
+            playButton.textContent = '▶';
+        });
+
+        // Initialize volume
+        audioPlayer.volume = 0.5;
+
+        // Initialize the player when page loads
+        window.addEventListener('load', initializePlayer);
+    </script>
+</body>
+</html>
